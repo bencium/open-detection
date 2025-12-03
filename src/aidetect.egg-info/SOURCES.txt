@@ -1,0 +1,16 @@
+README.md
+pyproject.toml
+src/aidetect/__init__.py
+src/aidetect/cli.py
+src/aidetect/config.py
+src/aidetect/detection.py
+src/aidetect/ingestion.py
+src/aidetect/plagiarism.py
+src/aidetect/reporting.py
+src/aidetect/server.py
+src/aidetect.egg-info/PKG-INFO
+src/aidetect.egg-info/SOURCES.txt
+src/aidetect.egg-info/dependency_links.txt
+src/aidetect.egg-info/requires.txt
+src/aidetect.egg-info/top_level.txt
+tests/test_smoke.py

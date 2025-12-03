@@ -1,0 +1,43 @@
+Metadata-Version: 2.4
+Name: aidetect
+Version: 0.1.0
+Summary: Open-source AI-origin and plagiarism detection toolkit
+Author: Community
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: fastapi>=0.115.0
+Requires-Dist: uvicorn[standard]>=0.30.0
+Requires-Dist: pydantic>=2.7.0
+Requires-Dist: click>=8.1.7
+Requires-Dist: PyYAML>=6.0.0
+Requires-Dist: numpy>=1.26.0
+Requires-Dist: scikit-learn>=1.4.0
+Requires-Dist: faiss-cpu>=1.8.0
+Requires-Dist: sentence-transformers>=3.0.0
+Requires-Dist: langdetect>=1.0.9
+Requires-Dist: orjson>=3.10.0
+Provides-Extra: ml
+Requires-Dist: torch>=2.2.0; extra == "ml"
+Requires-Dist: transformers>=4.42.0; extra == "ml"
+
+# aidetection-diy
+
+Open-source scaffold for an AI-origin + plagiarism detector with CLI and FastAPI server. See `prd.md` for goals.
+
+## Quickstart (dev)
+```
+python -m venv .venv
+source .venv/bin/activate
+pip install -e .[ml]
+python -m aidetect.cli detect samples/text.txt --config configs/default.yaml
+uvicorn aidetect.server:app --reload
+```
+
+## Layout
+- `src/aidetect/`: library code
+- `configs/`: sample configs
+- `tests/`: minimal smoke tests
+- `scripts/`: helper scripts (index building, data prep)
+
+## Status
+Scaffold only; replace dummy models with real checkpoints and plug in your datasets before use.
