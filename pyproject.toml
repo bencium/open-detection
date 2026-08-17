@@ -24,8 +24,13 @@ ml = ["torch>=2.2.0", "transformers>=4.42.0"]
 dev = ["pytest>=8.0.0"]
 
 [tool.setuptools]
-packages = ["aidetect"]
 package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"aidetect.provenance" = ["data/*.tsv"]
 
 [build-system]
 requires = ["setuptools>=61.0"]
