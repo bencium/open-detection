@@ -63,8 +63,10 @@ CLI `aidetect inspect`         cli.py (thin wiring only)
 | `provenance/windows.py` | overlapping windows over tokens | stdlib |
 | `provenance/watermark.py` | keyed g-scoring, closed-form null, per-window stats | tokenizer (optional heavy dep, isolated here) |
 | `provenance/report.py` | verdict rules, report schema, survival map, HTML | stdlib |
-| `cli.py` | `inspect` command wiring | click |
-| legacy (`detection.py`, `plagiarism.py`, `server.py`, …) | untouched v1 scaffold | — |
+| `provenance/inspect.py` | pipeline orchestrator: stages in reading order | all provenance modules |
+| `provenance/report.py` | verdict rules, report schema, survival map, HTML | stdlib |
+| `cli.py` | `inspect` command wiring; legacy commands lazy-import their heavy deps | click |
+| legacy (`detection.py`, `plagiarism.py`, `server.py`, …) | untouched v1 scaffold; imports moved inside commands | — |
 
 ## Decisions (ADR-lite — date, decision, why)
 
@@ -97,3 +99,16 @@ CLI `aidetect inspect`         cli.py (thin wiring only)
    provenance slice is additive, so nothing existing can regress.
 8. **2026-08-17 — Stacked PRs.** Later stages depend on earlier ones; each
    branch bases on the previous so every PR diff is exactly one feature.
+9. **2026-08-17 — The V1 supported watermark configuration is word-level.**
+   Tokens are whitespace words (CRC32 ids), the key is the published lab key,
+   the scheme is Gumbel-exact. This keeps the entire pipeline stdlib-only and
+   end-to-end testable with zero downloads. The cost, stated plainly: lab
+   corpus texts are watermarked word sequences, not fluent language, and the
+   config detects nothing produced by real LLMs. The HF fast-tokenizer adapter
+   (`load_hf_tokenizer` / `hf_tokenize`) is in place for a future subword
+   config with a real model behind the `[ml]` extra.
+10. **2026-08-17 — Verdict thresholds are published constants.** ALPHA = 1e-6
+    document-level, Bonferroni-corrected per window; MIN_SCORED_TOKENS = 80
+    below which the verdict is INDETERMINATE regardless of p-value. Both live
+    in `report.py`, appear in every report, and are owned by the evaluation
+    scoreboard, not hand-tuning.
