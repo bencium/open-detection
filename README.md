@@ -1,60 +1,92 @@
-# aidetection-diy
+# open-detection
 
-Open-source scaffold for an AI-origin + plagiarism detector with CLI and FastAPI server. See `prd.md` for goals.
+A transparent, local-first **text provenance inspector**. Point it at a text
+file and it reports the *evidence* of AI involvement — watermark signal and
+where it survives, hidden characters, Content Credentials — instead of a
+fear-based "97% AI" score.
 
-## Why Choose aidetection-diy?
-
-Commercial "AI Detector" companies often sell fear and certainty ("98% AI!"), but they act like a "Black Box"—you never know *why* they flagged a document.
-
-**We are different:**
-1.  **Transparency ("Glass Box"):** We show you exactly *which parts* of the text look suspicious and *why*. You don't just get a score; you get evidence.
-2.  **Privacy:** This runs entirely on **your computer**. You don't need to upload your private essays, thesis, or articles to a cloud server where they might be stolen or used to train future AI.
-3.  **You Control the Sensitivity:** Commercial tools decide what "cheating" looks like. Here, you can set the sensitivity. Want to catch everything? Set it high. Want to avoid falsely accusing students? Set it low.
-4.  **Free & Open:** No subscriptions, no hidden fees. The code is open for anyone to inspect.
-
-## Usage for Non-Technical Users
-
-While this is a technical tool, you can run it on your own computer with a few steps.
-
-**Prerequisites:**
-- You need to have [Python 3.10+](https://www.python.org/downloads/) installed.
-
-**1. Setup (Do this once):**
-Open your terminal (Command Prompt on Windows, Terminal on Mac/Linux) and paste these commands:
 ```bash
-# Create a contained environment
-python3 -m venv .venv
-source .venv/bin/activate  # On Windows use: .venv\Scripts\activate
-
-# Install the tool
-pip install -e .[ml]
+python3 -m aidetect.cli inspect essay.txt              # JSON evidence report
+python3 -m aidetect.cli inspect essay.txt --html report.html   # + survival map
 ```
 
-**2. Running a Check:**
-To check a file (e.g., `samples/text.txt`), run:
+It never claims to know who wrote a text. Verdicts are deliberately narrow:
+
+- **Provenance:** `VERIFIED` / `DETECTED` / `INDETERMINATE` / `NO_SIGNAL` —
+  and `NO_SIGNAL` explicitly is *not* evidence a human wrote it.
+- **Integrity:** `CLEAN` / `OBFUSCATION_SUSPECTED` — an attempt to *hide*
+  provenance (invisible characters, lookalike letters) is itself evidence,
+  reported with exact character offsets.
+
+## Why this exists (August 2026)
+
+Anthropic now watermarks all Claude text with a private-key statistical
+watermark; Google's SynthID-Text works the same way; C2PA 2.4 Content
+Credentials can live inside plain text and Markdown; and the EU AI Act
+requires machine-readable marking of AI content. Everyone can generate marked
+text — almost no one can *inspect* it honestly. Commercial detectors answer
+with a black-box score. This tool answers with located, explained evidence.
+
+## What it does today (V1)
+
+1. **Forensic census** on the raw bytes, before any normalization: zero-width
+   characters, direction controls, TAG characters, out-of-place variation
+   selectors, exotic spaces, mixed-alphabet words and lookalike letters
+   (vendored Unicode UTS#39 data) — each finding located by byte and character
+   offset with a plain-language explanation.
+2. **Content Credentials (C2PA 2.4) in text**: recognizes both the invisible
+   A.8 wrapper and A.9 ASCII-armour blocks in Markdown. A legitimate
+   credential is *reserved* so it is never reported as obfuscation. Without
+   official validation tooling the status is honestly `present-unchecked` —
+   this tool never implements C2PA cryptography itself, never fetches external
+   manifest URLs, and never says "tampered" (only a content-binding check
+   could justify that word).
+3. **Keyed watermark scoring** with an exact analytic null (no trained
+   calibration model): per-window survival map showing *where* signal
+   survives, e.g. after someone rewrote the middle of a document.
+4. **Canonicalize-then-score**: laundering tricks (zero-widths, homoglyphs)
+   are stripped/mapped — with every transform logged — before scoring, so they
+   flip the integrity verdict *without* breaking detection. Measured on the
+   checked-in corpus: 20/20 obfuscated docs still detected.
+
+## What it honestly cannot do
+
+- **It cannot detect Claude, Gemini or ChatGPT text.** Provider watermark keys
+  are private; only their verifiers can check them (Anthropic has announced a
+  detection API — an adapter slot is waiting). The V1 supported configuration
+  is a **self-owned, word-level lab config** — real detection math, published
+  key, pseudo-English corpus. See `eval/SCOREBOARD.md` for exactly what was
+  measured and on what.
+- **It cannot prove human authorship.** Nothing can.
+- Statistical "AI-style" classifiers are deliberately absent: they are weak
+  evidence and V1 refuses to headline them. (The legacy classifier/plagiarism
+  scaffold from v0 still exists behind its original commands.)
+
+## Quickstart
+
 ```bash
-# Make sure your environment is active (if you just opened a new terminal)
-source .venv/bin/activate 
-
-# Run the detector
-python3 -m aidetect.cli detect samples/text.txt --config configs/default.yaml
+git clone https://github.com/bencium/open-detection.git && cd open-detection
+python3 -m venv .venv && source .venv/bin/activate
+pip install click pyyaml pytest        # inspect needs nothing heavier
+PYTHONPATH=src python3 -m aidetect.cli inspect samples/text.txt
+python3 -m pytest -q                   # 115 tests, the readable spec
 ```
-You will see a report showing the AI probability and any flagged sections.
 
-## Quickstart (Developers)
+Evaluation corpus and scoreboard (all rates labeled, nothing universal):
+
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e .[ml]
-python3 -m aidetect.cli detect samples/text.txt --config configs/default.yaml
-uvicorn aidetect.server:app --reload
+python3 scripts/build_corpus.py && python3 scripts/run_scoreboard.py
 ```
 
-## Layout
-- `src/aidetect/`: library code
-- `configs/`: sample configs
-- `tests/`: minimal smoke tests
-- `scripts/`: helper scripts (index building, data prep)
+## Project documents
 
-## Status
-Scaffold only; replace dummy models with real checkpoints and plug in your datasets before use.
+- `PRD-V1.md` — the build contract (scope, verdict rules, threat model)
+- `prd.md` — the longer-term vision (provider adapters, research track)
+- `docs/ARCHITECTURE.md` — live architecture map and decision log
+- `eval/SCOREBOARD.md` — measured rates with their exact corpus labels
+
+## Legacy v0 scaffold
+
+The original classifier + plagiarism prototype remains available (`detect`,
+`plagiarism`, `combined`, FastAPI server) and needs `pip install -e .[ml]`
+plus a config file. It is unchanged and not part of the provenance pipeline.

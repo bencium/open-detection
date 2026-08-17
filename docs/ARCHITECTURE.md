@@ -64,6 +64,8 @@ CLI `aidetect inspect`         cli.py (thin wiring only)
 | `provenance/watermark.py` | keyed g-scoring, closed-form null, per-window stats | tokenizer (optional heavy dep, isolated here) |
 | `provenance/report.py` | verdict rules, report schema, survival map, HTML | stdlib |
 | `provenance/inspect.py` | pipeline orchestrator: stages in reading order | all provenance modules |
+| `provenance/lab.py` | evaluation lab: corpus rendering + adversarial transforms | watermark |
+| `scripts/build_corpus.py`, `scripts/run_scoreboard.py` | thin wrappers over lab.py; write `eval/` artifacts | lab |
 | `provenance/report.py` | verdict rules, report schema, survival map, HTML | stdlib |
 | `cli.py` | `inspect` command wiring; legacy commands lazy-import their heavy deps | click |
 | legacy (`detection.py`, `plagiarism.py`, `server.py`, …) | untouched v1 scaffold; imports moved inside commands | — |
