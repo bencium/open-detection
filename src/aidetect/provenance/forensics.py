@@ -72,6 +72,27 @@ def _in_ranges(cp: int, ranges) -> bool:
     return any(lo <= cp <= hi for lo, hi in ranges)
 
 
+def legitimate_joiner(text: str, i: int) -> bool:
+    """Is the ZWJ/ZWNJ at index i orthographic (emoji sequence, Arabic-family
+    script) rather than a hidden character? Shared by census and canonicalizer
+    so what one flags the other strips — never more, never less."""
+    cp = ord(text[i])
+    prev = text[i - 1] if i > 0 else ""
+    nxt = text[i + 1] if i + 1 < len(text) else ""
+    joins_emoji = cp == 0x200D and any(
+        n and _in_ranges(ord(n), _PICTOGRAPHIC) for n in (prev, nxt))
+    joins_arabic = any(
+        n and _in_ranges(ord(n), _ARABIC_FAMILY) for n in (prev, nxt))
+    return joins_emoji or joins_arabic
+
+
+def expected_variation_selector(prev: str, ch: str) -> bool:
+    """VS16 after emoji and any selector after a CJK ideograph are normal."""
+    prev_cp = ord(prev) if prev else -1
+    return (ord(ch) == 0xFE0F and _in_ranges(prev_cp, _PICTOGRAPHIC)) or \
+        _in_ranges(prev_cp, _CJK)
+
+
 def _script(ch: str) -> str | None:
     cp = ord(ch)
     if _in_ranges(cp, _LATIN):
@@ -122,15 +143,8 @@ def census(doc: RawDocument, reserved_char_ranges=()) -> list[Finding]:
         label = f"U+{cp:04X} {ZERO_WIDTH.get(cp) or ''}".strip()
 
         if cp in ZERO_WIDTH:
-            if cp in (0x200C, 0x200D):  # joiners: orthographic in some contexts
-                prev, nxt = neighbor(i, -1), neighbor(i, 1)
-                joins_emoji = cp == 0x200D and (
-                    (prev and _in_ranges(ord(prev), _PICTOGRAPHIC))
-                    or (nxt and _in_ranges(ord(nxt), _PICTOGRAPHIC)))
-                joins_arabic = any(
-                    n and _in_ranges(ord(n), _ARABIC_FAMILY) for n in (prev, nxt))
-                if joins_emoji or joins_arabic:
-                    continue
+            if cp in (0x200C, 0x200D) and legitimate_joiner(text, i):
+                continue
             severity = "info" if cp == 0xFEFF and i == 0 else "suspect"
             add("zero-width", severity, i, i + 1,
                 f"invisible character {label}")
@@ -142,11 +156,7 @@ def census(doc: RawDocument, reserved_char_ranges=()) -> list[Finding]:
             add("tag-character", "suspect", i, i + 1,
                 f"U+{cp:04X} TAG character — invisible, can smuggle hidden text")
         elif 0xFE00 <= cp <= 0xFE0F or 0xE0100 <= cp <= 0xE01EF:
-            prev = neighbor(i, -1)
-            prev_cp = ord(prev) if prev else -1
-            expected = (cp == 0xFE0F and _in_ranges(prev_cp, _PICTOGRAPHIC)) or \
-                       _in_ranges(prev_cp, _CJK)
-            if not expected:
+            if not expected_variation_selector(neighbor(i, -1), ch):
                 add("variation-selector", "suspect", i, i + 1,
                     f"U+{cp:04X} variation selector after a character that does "
                     f"not take one — a known hidden-data channel")
@@ -160,14 +170,14 @@ def census(doc: RawDocument, reserved_char_ranges=()) -> list[Finding]:
             add("control-character", "suspect", i, i + 1,
                 f"control character U+{cp:04X}")
 
-    findings.extend(_word_findings(doc))
+    findings.extend(word_level_findings(doc))
     findings = [f for f in findings
                 if not _overlaps_any(f, reserved_char_ranges)]
     findings.sort(key=lambda f: (f.char_start, f.kind))
     return findings
 
 
-def _word_findings(doc: RawDocument) -> list[Finding]:
+def word_level_findings(doc: RawDocument) -> list[Finding]:
     """Mixed-script words and Latin-lookalike confusables, per alphabetic run."""
     text = doc.text
     table = confusables_to_latin()
